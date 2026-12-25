@@ -27,6 +27,39 @@
   }
 }
 </script>
+<script>
+(function () {
+  // On-screen JS error reporting (black screen debug)
+  function initBanner() {
+    var banner = document.createElement('div');
+    banner.id = 'errorBanner';
+    banner.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:999;background:#ff0000;color:#fff;padding:8px 12px;font-family:monospace;font-size:14px;display:none;text-align:center;';
+    document.body.appendChild(banner);
+
+    function showError(msg) {
+      banner.textContent = 'JS ERROR: ' + msg;
+      banner.style.display = 'block';
+    }
+    window.addEventListener('error', function (e) { showError(e.message + (e.filename ? ' @ ' + e.filename + ':' + e.lineno : '')); });
+    window.addEventListener('unhandledrejection', function (e) {
+      showError('Unhandled promise: ' + (e.reason && e.reason.message ? e.reason.message : String(e.reason)));
+    });
+
+    // WebGL capability probe
+    window.addEventListener('load', function () {
+      var c = document.createElement('canvas');
+      var gl = c.getContext('webgl2') || c.getContext('webgl');
+      if (!gl) {
+        var b = document.getElementById('errorBanner');
+        b.textContent = 'NO WEBGL SUPPORT on this device/browser';
+        b.style.display = 'block';
+      }
+    });
+  }
+  if (document.body) { initBanner(); }
+  else { window.addEventListener('DOMContentLoaded', initBanner); }
+})();
+</script>
 </head>
 <body>
 <canvas id="game"></canvas>

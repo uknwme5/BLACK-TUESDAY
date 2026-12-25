@@ -1288,5 +1288,14 @@ export class Game {
 
 // Boot
 window.addEventListener('DOMContentLoaded', () => {
-  window.game = new Game();
+  try {
+    window.game = new Game();
+  } catch (err) {
+    console.error(err);
+    const b = document.getElementById('errorBanner');
+    if (b) {
+      b.textContent = 'GAME BOOT ERROR: ' + (err && err.message ? err.message : String(err));
+      b.style.display = 'block';
+    }
+  }
 });
