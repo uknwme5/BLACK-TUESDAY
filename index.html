@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>BLACK TUESDAY - Tactical FPS</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0a0d12; font-family: sans-serif; color: #fff; }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  #hud { position: fixed; inset: 0; pointer-events: auto; touch-action: none; }
+  .overlay { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column; background: rgba(0,0,0,0.82); z-index: 20; padding: 20px; text-align: center; }
+  .overlay h1 { font-size: 34px; letter-spacing: 4px; color: #ffcc33; margin: 0 0 12px; text-shadow: 0 2px 12px #000; }
+  .overlay h2 { font-size: 18px; color: #ddd; font-weight: normal; max-width: 480px; line-height: 1.5; }
+  .overlay button { margin-top: 16px; padding: 12px 28px; font-size: 16px; font-weight: bold; background: #cc9a22; color: #111; border: 0; border-radius: 4px; cursor: pointer; }
+  .toptool { position: fixed; top: 8px; left: 8px; z-index: 30; display: flex; gap: 6px; }
+  .toptool button { padding: 6px 10px; font-size: 12px; background: rgba(0,0,0,0.65); color: #fff; border: 1px solid #888; border-radius: 4px; cursor: pointer; }
+  #plantPrompt { position: fixed; bottom: 20%; left: 0; right: 0; text-align: center; z-index: 15; display: none; color: #ffcc33; font-weight: bold; font-size: 16px; text-shadow: 0 2px 6px #000; }
+  #actBar { position: fixed; top: 60px; left: 0; right: 0; text-align: center; z-index: 15; color: #99cc99; font-family: monospace; font-size: 13px; }
+  #devActs button { padding: 6px 8px; font-size: 11px; background: rgba(0,0,0,0.75); color: #ffd700; border: 1px solid #aa8800; border-radius: 4px; cursor: pointer; }
+  .stats { margin-top: 18px; font-family: monospace; color: #ffd700; font-size: 14px; }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three.module.js"
+  }
+}
+</script>
+</head>
+<body>
+<canvas id="game"></canvas>
+<canvas id="hud"></canvas>
+
+<div class="toptool">
+  <button id="settingsBtn" type="button">SETTINGS</button>
+  <button id="devToggle" type="button">DEV: OFF</button>
+  <button id="hudEditBtn" type="button">HUD EDIT</button>
+</div>
+
+<div id="actBar"></div>
+<div id="devActs" style="position:fixed;top:44px;left:8px;z-index:30;display:none;gap:4px;flex-wrap:wrap">
+  <button class="devJump" data-act="1" type="button">A1</button>
+  <button class="devJump" data-act="2" type="button">A2</button>
+  <button class="devJump" data-act="3" type="button">A3</button>
+  <button class="devJump" data-act="4" type="button">A4</button>
+  <button class="devJump" data-act="5" type="button">A5</button>
+  <button class="devJump" data-act="6" type="button">A6</button>
+  <button class="devJump" data-act="7" type="button">A7</button>
+  <button id="qaHold" type="button">HOLD 20s</button>
+</div>
+<div id="plantPrompt">[INTERACT / USE] PLANT CHARGE ON JAMMER</div>
+
+<div id="briefing" class="overlay" style="display:flex">
+  <h1>BLACK TUESDAY</h1>
+  <h2 id="briefCast">METAL - OVERLORD / SANDMAN / FROST</h2>
+  <h2>LOWER MANHATTAN / WALL STREET - 03:14 LOCAL<br>
+  Russian electronic jamming has killed air support, GPS and radio comms.<br>
+  OBJECTIVE: Destroy the Stock Exchange roof jamming tower.</h2>
+  <button id="skipBriefing" type="button">ACKNOWLEDGE / SKIP BRIEFING</button>
+</div>
+
+<div id="endHook" class="overlay">
+  <h1>SIGNAL RESTORED</h1>
+  <h2>OVERLORD: "Good work. Comms are clean. Next: Oscar II submarine, SEAL link-up, Brooklyn Battery Tunnel."</h2>
+  <div class="stats"></div>
+  <button id="restartBtn" type="button">RESTART OPERATION</button>
+</div>
+
+<div id="settingsPanel" class="overlay">
+  <h1>SETTINGS</h1>
+  <div id="settingsRows" style="width:300px;text-align:left"></div>
+  <button id="closeSettings" type="button">CLOSE</button>
+</div>
+
+<script type="module" src="./src/main.js"></script>
+<script>
+// Wire briefing / pause / HUD edit / settings UI to the game instance after boot
+window.addEventListener('DOMContentLoaded', () => {
+  const timer = setInterval(() => {
+    if (!window.game) return;
+    clearInterval(timer);
+    const g = window.game;
+    document.getElementById('skipBriefing').addEventListener('click', () => g.skipBriefing());
+    document.getElementById('restartBtn').addEventListener('click', () => location.reload());
+    document.getElementById('closeSettings').addEventListener('click', () => g.openSettings());
+    document.getElementById('hudEditBtn').addEventListener('click', () => {
+      if (g.ui.editing) { g.ui.endEdit(); document.getElementById('hudEditBtn').textContent = 'HUD EDIT'; }
+      else { g.ui.beginEdit(); document.getElementById('hudEditBtn').textContent = 'HUD SAVE'; }
+    });
+    document.querySelectorAll('.devJump').forEach((b) => {
+      b.addEventListener('click', () => {
+        g.showBriefing(false);
+        g.acts.jumpTo(Number(b.dataset.act));
+      });
+    });
+    document.getElementById('qaHold').addEventListener('click', () => {
+      g.acts.setHoldDuration(20);
+      if (g.acts.act === 5) g.acts.actDuration = 20;
+    });
+    // interactive settings rows
+    const settingsDefs = [
+      { k: 'audioVolume', label: 'Audio Volume', opts: [0,0.2,0.4,0.6,0.8,1], fmt: v => Math.round(v*100)+'%' },
+      { k: 'sensitivity', label: 'Sensitivity', opts: [0.4,0.6,0.8,1,1.2,1.5,2,2.5], fmt: v => v.toFixed(1)+'x' },
+      { k: 'fpsCap', label: 'FPS Cap', opts: [25,30,40,60], fmt: v => v+' FPS' },
+      { k: 'graphics', label: 'Graphics', opts: ['Low','Medium','High'], fmt: v => v },
+      { k: 'reskin', label: 'Reskin', opts: ['Metal','Vanguard-1'], fmt: v => v },
+    ];
+    const container = document.getElementById('settingsRows');
+    function renderSettings() {
+      container.innerHTML = '';
+      for (const d of settingsDefs) {
+        const row = document.createElement('button');
+        row.style.cssText = 'display:flex;justify-content:space-between;width:100%;margin:6px 0;padding:10px;background:#222;color:#fff;border:1px solid #555;border-radius:4px;font-size:14px';
+        row.innerHTML = `<span>${d.label}</span><span style="color:#ffd700;font-weight:bold">${d.fmt(g.storage.get(d.k))}</span>`;
+        row.addEventListener('click', () => {
+          const idx = d.opts.indexOf(g.storage.get(d.k));
+          const next = d.opts[(idx + 1) % d.opts.length];
+          g.storage.set(d.k, next);
+          g.audio.setVolume(g.storage.get('audioVolume'));
+          g._applyGraphics(g.storage.get('graphics'));
+          window.GAME_CONFIG.reskin = g.storage.get('reskin');
+          document.getElementById('briefCast').textContent = window.GAME_CONFIG.reskin === 'Metal'
+            ? 'METAL - OVERLORD / SANDMAN / FROST'
+            : 'VANGUARD-1 - ATLAS / RAO-KOVACS / ROOK';
+          renderSettings();
+        });
+        container.appendChild(row);
+      }
+    }
+    renderSettings();
+  }, 50);
+});
+</script>
+</body>
+</html>
