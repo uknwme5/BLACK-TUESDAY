@@ -30,14 +30,18 @@ jobs:
 
       - name: Add Capacitor Android platform
         run: |
-          npm install @capacitor/core @capacitor/android
+          npm install --save-dev @capacitor/cli@latest
+          npm install --save @capacitor/core@latest @capacitor/android@latest
           npx cap init "BLACK TUESDAY" "com.anti.blacktuesday" --web-dir=.
           npx cap add android
+          npx cap sync android
 
       - name: Configure Android app
         run: |
           cd android
-          sed -i 's/applicationId "com.example.app"/applicationId "com.anti.blacktuesday"/' app/build.gradle
+          grep -rl 'applicationId' app/build.gradle app/src/main/res/values/strings.xml | xargs -r true
+          sed -i 's/applicationId "com\.example\.app"/applicationId "com.anti.blacktuesday"/' app/build.gradle
+          sed -i 's/<string name="app_name">.*<\/string>/<string name="app_name">BLACK TUESDAY<\/string>/' app/src/main/res/values/strings.xml
           chmod +x gradlew
 
       - name: Build release APK
