@@ -120,6 +120,7 @@ export class ActManager {
         game.spawnPickupAt(120, -25, 'ak47');
         game.spawnPickupAt(260, -70, 'mp5');
         game.spawnPickupAt(380, -100, 'm14');
+        game.spawnPickupAt(0, -340, 'rpg');
         break;
       case 3:
         this.objectiveText = 'Breach the lobby. Ascend to the roof. CQB - watch corners.';
@@ -127,9 +128,10 @@ export class ActManager {
         game.callout('SANDMAN', 'Breaching the lobby. Flash and go. Watch the stairwell.', 5);
         game.grenadeMode = 'flash';
         game.player.position.set(0, 1.7, 25);
+        game.lobbyDoorBreached = false;
         game.spawnDoor({ x: 0, z: 0, breakable: true });
         game.spawnCover({ x: -5, z: 12 });
-        game.spawnSquad({ x: 10, z: 20, count: 3, behavior: 'cover' });
+        game.spawnSquad({ x: 0, z: -14, count: 3, behavior: 'cover' });
         game.spawnReinforcements(12, 'staggered');
         break;
       case 4:
@@ -148,6 +150,7 @@ export class ActManager {
         game.player.position.set(0, 33.7, -550);
         this.actDuration = this.holdDuration;
         game.spawnHelipad();
+        game.spawnPickupAt(8, -545, 'rpg', 32);
         game.startWave(1);
         break;
       case 6:
@@ -185,9 +188,19 @@ export class ActManager {
     this.waveTimer += dt;
     if (this.waveTimer > 25 && this.enemiesAlive < 6) {
       this.waveTimer = 0;
-      const x = 250 + Math.random() * 120;
-      const z = -60 - Math.random() * 80;
+      const x = (Math.random() - 0.5) * 12;
+      const z = Math.max(-500, this.game.player.position.z - 80);
       this.game.spawnSquad({ x, z, count: 3, behavior: 'suppress' });
+    }
+    // Reach the Stock Exchange facade to advance
+    const remaining = Math.max(0, Math.round(this.game.player.position.z + 490));
+    this.objectiveText = `WALL STREET PUSH - ${remaining}m TO STOCK EXCHANGE. Clear squads, loot weapons.`;
+    this.game.actText = this.objectiveText;
+    if (this.game.player.position.z <= -490) {
+      this.objectiveText = 'Stock Exchange reached. Breaching lobby.';
+      this.game.actText = this.objectiveText;
+      this.game.audio.objective();
+      this.nextAct();
     }
   }
 
@@ -196,7 +209,17 @@ export class ActManager {
     this.waveTimer += dt;
     if (this.waveTimer > 18 && this.enemiesAlive < 5) {
       this.waveTimer = 0;
-      this.game.spawnSquad({ x: Math.random() * 40 - 20, z: 15 + Math.random() * 30, count: 2, behavior: 'last-stand' });
+      this.game.spawnSquad({ x: (Math.random() - 0.5) * 8, z: -6 - Math.random() * 16, count: 2, behavior: 'last-stand' });
+    }
+    this.objectiveText = this.game.lobbyDoorBreached
+      ? 'Lobby breached. Push through the stairwell to the roof.'
+      : 'Breach the lobby door [USE], then ascend the stairwell.';
+    this.game.actText = this.objectiveText;
+    if (this.game.lobbyDoorBreached && this.game.player.position.z <= -18) {
+      this.objectiveText = 'Stairwell cleared. Ascending to jammer roof.';
+      this.game.actText = this.objectiveText;
+      this.game.audio.objective();
+      this.nextAct();
     }
   }
 
@@ -206,9 +229,10 @@ export class ActManager {
       this.actDuration -= dt;
       if (this.actDuration <= 0 && !this.jammerPlanted) {
         // failed - too slow
-        this.objectiveText = 'Charge detonated prematurely - retry.';
+        this.objectiveText = 'Charge timer expired - retrying sabotage...';
         this.game.actText = this.objectiveText;
         this.game.audio && this.game.audio.warning();
+        setTimeout(() => this.jumpTo(4), 1200);
       }
     }
   }
@@ -277,6 +301,7 @@ export class ActManager {
         this.objectiveText = 'Jammer silenced. Overlord radio lock acquired.';
         this.game.actText = this.objectiveText;
         this.game.callout('OVERLORD', 'Radio lock confirmed. Static cleared. Moving to rooftop exfil.', 6);
+        this.game.showRadioBanner && this.game.showRadioBanner();
         this.game.audio && this.game.audio.objective();
         setTimeout(() => this.nextAct(), 2500);
       }, 8000);

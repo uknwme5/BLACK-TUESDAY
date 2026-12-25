@@ -50,6 +50,7 @@
   <button id="qaHold" type="button">HOLD 20s</button>
 </div>
 <div id="plantPrompt">[INTERACT / USE] PLANT CHARGE ON JAMMER</div>
+<div id="radioBanner" style="position:fixed;top:30%;left:0;right:0;text-align:center;z-index:18;display:none;color:#33ff88;font-weight:bold;font-size:20px;text-shadow:0 2px 8px #000;letter-spacing:2px">OVERLORD // RADIO LOCK ACQUIRED - STATIC CLEARED</div>
 
 <div id="briefing" class="overlay" style="display:flex">
   <h1>BLACK TUESDAY</h1>
@@ -105,6 +106,9 @@ window.addEventListener('DOMContentLoaded', () => {
       { k: 'fpsCap', label: 'FPS Cap', opts: [25,30,40,60], fmt: v => v+' FPS' },
       { k: 'graphics', label: 'Graphics', opts: ['Low','Medium','High'], fmt: v => v },
       { k: 'reskin', label: 'Reskin', opts: ['Metal','Vanguard-1'], fmt: v => v },
+      { k: 'invertY', label: 'Invert Y', opts: [false,true], fmt: v => v ? 'ON' : 'OFF' },
+      { k: 'autoFire', label: 'Auto Fire', opts: [false,true], fmt: v => v ? 'ON' : 'OFF' },
+      { k: 'hudScale', label: 'HUD Scale', opts: [0.8,1,1.2,1.4], fmt: v => v.toFixed(1)+'x' },
     ];
     const container = document.getElementById('settingsRows');
     function renderSettings() {
@@ -119,7 +123,11 @@ window.addEventListener('DOMContentLoaded', () => {
           g.storage.set(d.k, next);
           g.audio.setVolume(g.storage.get('audioVolume'));
           g._applyGraphics(g.storage.get('graphics'));
+          g.ui._rebuildButtons();
           window.GAME_CONFIG.reskin = g.storage.get('reskin');
+          document.title = window.GAME_CONFIG.reskin === 'Metal'
+            ? 'BLACK TUESDAY - Signal Dead: Metal 0-1'
+            : 'BLACK TUESDAY - Signal Dead: Vanguard-1';
           document.getElementById('briefCast').textContent = window.GAME_CONFIG.reskin === 'Metal'
             ? 'METAL - OVERLORD / SANDMAN / FROST'
             : 'VANGUARD-1 - ATLAS / RAO-KOVACS / ROOK';

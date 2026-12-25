@@ -724,20 +724,16 @@ export class Game {
       if (e.code === 'KeyQ' || e.code === 'KeyF') this.input.lean = 0;
     });
     window.addEventListener('mousemove', (e) => {
-      if (document.pointerLockElement === document.getElementById('game') && !this.paused) {
+      if (document.pointerLockElement && !this.paused) {
         const s = this.storage.get('sensitivity') * 0.0022;
         this.lookDelta.x += e.movementX * s;
         this.lookDelta.y += (this.storage.get('invertY') ? -e.movementY : e.movementY) * s;
       }
     });
-    document.getElementById('game').addEventListener('click', () => {
-      if (!this.paused && !this.settingsOpen && document.pointerLockElement !== document.getElementById('game')) {
-        document.getElementById('game').requestPointerLock && document.getElementById('game').requestPointerLock();
-      }
-    });
     document.addEventListener('mousedown', (e) => {
-      if (e.button === 0 && document.pointerLockElement === document.getElementById('game')) this.input.fire = true;
-      if (e.button === 2 && document.pointerLockElement === document.getElementById('game')) this.input.ads = true;
+      if (!document.pointerLockElement) return;
+      if (e.button === 0) this.input.fire = true;
+      if (e.button === 2) this.input.ads = true;
     });
     document.addEventListener('mouseup', (e) => {
       if (e.button === 0) this.input.fire = false;
@@ -767,6 +763,9 @@ export class Game {
     if (settingsBtn) settingsBtn.addEventListener('click', () => this.openSettings());
     const castEl = document.getElementById('briefCast');
     if (castEl) castEl.textContent = (CAST[window.GAME_CONFIG.reskin] || CAST.Metal).banner;
+    document.title = window.GAME_CONFIG.reskin === 'Metal'
+      ? 'BLACK TUESDAY - Signal Dead: Metal 0-1'
+      : 'BLACK TUESDAY - Signal Dead: Vanguard-1';
   }
 
   // ---------- act integration callbacks ----------
@@ -826,6 +825,33 @@ export class Game {
   }
 
   spawnDoor({ x, z, breakable = true }) {
+    // Lobby shell (walls + doorway) for indoor CQB
+    const wallMat = new THREE.MeshLambertMaterial({ color: 0x9a9288 });
+    const left = new THREE.Mesh(new THREE.BoxGeometry(6, 4, 0.5), wallMat);
+    left.position.set(x - 4.25, 2, z);
+    const right = new THREE.Mesh(new THREE.BoxGeometry(6, 4, 0.5), wallMat);
+    right.position.set(x + 4.25, 2, z);
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(3, 1, 0.5), wallMat);
+    lintel.position.set(x, 3.5, z);
+    const sideL = new THREE.Mesh(new THREE.BoxGeometry(0.5, 4, 28), wallMat);
+    sideL.position.set(x - 7, 2, z - 14);
+    const sideR = new THREE.Mesh(new THREE.BoxGeometry(0.5, 4, 28), wallMat);
+    sideR.position.set(x + 7, 2, z - 14);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(14.5, 4, 0.5), wallMat);
+    back.position.set(x, 2, z - 28);
+    for (const m of [left, right, lintel, sideL, sideR, back]) {
+      this.world.scene.add(m);
+      this.world.addCollider(m, { penetrable: true });
+    }
+    // Stairwell marker glow at the back of the lobby
+    const stair = new THREE.Mesh(
+      new THREE.BoxGeometry(2.6, 0.1, 2.6),
+      new THREE.MeshBasicMaterial({ color: 0x33ff88 }),
+    );
+    stair.position.set(x, 0.05, z - 22);
+    this.world.scene.add(stair);
+    this.stairwell = stair;
+
     const mat = new THREE.MeshLambertMaterial({ color: 0x553322 });
     const door = new THREE.Mesh(new THREE.BoxGeometry(2.5, 3, 0.25), mat);
     door.position.set(x, 1.5, z);
@@ -847,6 +873,15 @@ export class Game {
   showPlantPrompt(show) {
     const el = document.getElementById('plantPrompt');
     if (el) el.style.display = show ? 'block' : 'none';
+  }
+
+  showRadioBanner() {
+    const el = document.getElementById('radioBanner');
+    if (!el) return;
+    const cast = CAST[window.GAME_CONFIG.reskin] || CAST.Metal;
+    el.textContent = `${cast.callSigns[0].toUpperCase()} // RADIO LOCK ACQUIRED - STATIC CLEARED`;
+    el.style.display = 'block';
+    setTimeout(() => { el.style.display = 'none'; }, 3500);
   }
 
   spawnHelipad() {
@@ -1055,6 +1090,12 @@ export class Game {
     }
   }
 
+  requestPointerLock() {
+    if (this.paused || this.settingsOpen || this.ui.editing || document.pointerLockElement) return;
+    const el = document.getElementById('hud') || document.getElementById('game');
+    el && el.requestPointerLock && el.requestPointerLock();
+  }
+
   togglePause() {
     this.paused = !this.paused;
     if (this.paused && document.pointerLockElement) document.exitPointerLock();
@@ -1219,6 +1260,7 @@ export class Game {
     for (const d of this.world.doors) {
       if (!d.broken && d.mesh.position.distanceTo(this.player.position) < 3.5) {
         d.broken = true;
+        this.lobbyDoorBreached = true;
         const pos = d.mesh.position.clone();
         this.world.scene.remove(d.mesh);
         this.world.spawnSmokeVFX(pos, 3);

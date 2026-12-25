@@ -110,14 +110,12 @@ export class UI {
     this.canvas.addEventListener('mousedown', (e) => {
       if (this.editing) return;
       const b = this._hitButton(e.clientX, e.clientY);
-      if (b === 'pause') { this.game.togglePause(); return; }
-      if (b === 'fire') this.game.input.fire = true;
-      if (b === 'ads') this.game.input.ads = true;
-      if (b === 'reload') this.game.combat.startReload();
-      if (b === 'crouch') this.game.input.crouch = !this.game.input.crouch;
-      if (b === 'grenade') this.game.input.grenade = true;
-      if (b === 'grenMode') this.game.cycleGrenade();
-      if (b === 'interact') this.game.input.interact = true;
+      if (b) {
+        this._fireButton(b, true);
+      } else {
+        // Click anywhere outside buttons to lock pointer on desktop
+        this.game.requestPointerLock && this.game.requestPointerLock();
+      }
     });
     this.canvas.addEventListener('mouseup', (e) => {
       const b = this._hitButton(e.clientX, e.clientY);
@@ -132,6 +130,13 @@ export class UI {
       if (b) { this.dragButton = b; this.touches[id] = { x, y, button: b }; }
       return;
     }
+    // Buttons take priority over joystick/look zones (critical for touch HUD)
+    const b = this._hitButton(x, y);
+    if (b) {
+      this.touches[id] = { x, y, button: b };
+      this._fireButton(b, true);
+      return;
+    }
     // Joystick zone (left third)
     if (x < this.w * 0.33 && y > this.h * 0.55) {
       this.joystick = { active: true, origin: { x, y }, delta: { x: 0, y: 0 }, id };
@@ -144,9 +149,7 @@ export class UI {
       this.touches[id] = { x, y, button: 'look' };
       return;
     }
-    const b = this._hitButton(x, y);
-    this.touches[id] = { x, y, button: b };
-    this._fireButton(b, true);
+    this.touches[id] = { x, y, button: null };
   }
 
   _touchMove(id, x, y) {
@@ -189,15 +192,16 @@ export class UI {
   }
 
   _fireButton(b, down) {
-    if (!b) return;
-    if (b === 'pause') { if (!down) this.game.togglePause(); }
-    else if (b === 'fire') this.game.input.fire = down;
-    else if (b === 'ads') this.game.input.ads = down;
-    else if (b === 'reload') { if (down) this.game.combat.startReload(); }
-    else if (b === 'crouch') { if (down) this.game.input.crouch = !this.game.input.crouch; }
-    else if (b === 'grenade') { if (down) this.game.input.grenade = true; }
-    else if (b === 'grenMode') { if (down) this.game.cycleGrenade(); }
-    else if (b === 'interact') { if (down) this.game.input.interact = true; }
+    if (!b || !down) return;
+    if (b === 'pause') this.game.togglePause();
+    else if (b === 'fire') this.game.input.fire = true;
+    else if (b === 'ads') this.game.input.ads = true;
+    else if (b === 'reload') this.game.combat.startReload();
+    else if (b === 'crouch') this.game.input.crouch = !this.game.input.crouch;
+    else if (b === 'peek') this.game.input.lean = this.game.input.lean === -1 ? 1 : this.game.input.lean === 1 ? 0 : -1;
+    else if (b === 'grenade') this.game.input.grenade = true;
+    else if (b === 'grenMode') this.game.cycleGrenade();
+    else if (b === 'interact') this.game.input.interact = true;
   }
 
   _hitButton(x, y) {

@@ -405,6 +405,11 @@ export class Combat {
       if (this.onHit) this.onHit(target, damage);
       if (target.isDead() && this.onKill) this.onKill(target);
     }
+    // RPG / launcher detonation
+    if (this.weapon && this.weapon.kind === 'launcher' && this.world.damageRadius) {
+      audio.explosion(0.65);
+      this.world.damageRadius(hit.point, 12, this);
+    }
   }
 
   // ---------- grenades ----------
