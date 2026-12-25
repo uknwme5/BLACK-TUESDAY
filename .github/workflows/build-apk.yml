@@ -29,12 +29,15 @@ jobs:
           npm pkg set name=black-tuesday version=1.0.0
 
       - name: Add Capacitor Android platform
-        run: npx -y @capacitor/cli cap add android --package com.anti.blacktuesday
+        run: |
+          npm install @capacitor/core @capacitor/android
+          npx cap init "BLACK TUESDAY" "com.anti.blacktuesday" --web-dir=.
+          npx cap add android
 
-      - name: Configure release signing (debug keystore)
+      - name: Configure Android app
         run: |
           cd android
-          sed -i 's/signingConfig signingConfigs.release/signingConfig signingConfigs.debug/' app/build.gradle
+          sed -i 's/applicationId "com.example.app"/applicationId "com.anti.blacktuesday"/' app/build.gradle
           chmod +x gradlew
 
       - name: Build release APK
